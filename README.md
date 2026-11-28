@@ -5,3 +5,5 @@ This Micro.blog plug-in publishes a Markdown copy of every published blog post. 
 The blog’s `/index.md` contains the 25 most recent posts, newest first, with links to their individual Markdown files. The files use the post body supplied to Hugo, preserving Markdown formatting, inline HTML, and shortcode syntax.
 
 After deleting a post or uninstalling the plug-in, use **Rebuild** in your Micro.blog logs to remove obsolete Markdown files from your blog.
+
+<img src="https://raw.githubusercontent.com/microdotblog/plugin-markdown/main/markdown-everywhere.png" width="150" height="150" alt="Markdown everywhere! icon">
