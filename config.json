@@ -1,0 +1,18 @@
+{
+  "mediaTypes": {
+    "text/markdown": {
+      "suffixes": ["md", "mdown", "markdown"]
+    }
+  },
+  "outputFormats": {
+    "MarkdownEverywhere": {
+      "mediaType": "text/markdown",
+      "baseName": "index",
+      "isPlainText": true,
+      "notAlternative": true
+    }
+  },
+  "outputs": {
+    "home": ["MarkdownEverywhere"]
+  }
+}
