@@ -31,7 +31,10 @@
   {{- with $attributes.Get "title" -}}
     {{- $title = printf ` "%s"` (replaceRE `[\r\n]+` " " . | replaceRE `["\\&]` `\$0`) -}}
   {{- end -}}
-  {{- printf "![%s](<%s>%s)" $alt $src $title | safeHTML -}}
+  {{- if or (in $src "(") (in $src ")") -}}
+    {{- $src = printf "<%s>" $src -}}
+  {{- end -}}
+  {{- printf "![%s](%s%s)" $alt $src $title | safeHTML -}}
 {{- else -}}
   {{- $tag | safeHTML -}}
 {{- end -}}
