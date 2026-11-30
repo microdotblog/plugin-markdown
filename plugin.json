@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.0.1",
   "title": "Markdown everywhere!",
   "description": "Publishes a Markdown copy of every blog post and a Markdown homepage with your latest posts."
 }

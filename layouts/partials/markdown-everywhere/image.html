@@ -1,0 +1,37 @@
+{{- $tag := .tag -}}
+{{- $attributes := newScratch -}}
+{{- $attribute := "(?is)[\\t\\r\\n ]+([^\\t\\r\\n =/>]+)(?:[\\t\\r\\n ]*=[\\t\\r\\n ]*(\"[^\"]*\"|'[^']*'|[^\\t\\r\\n \"'<>`]+))?" -}}
+{{- range findRE $attribute $tag -}}
+  {{- $name := lower (replaceRE $attribute "$1" .) -}}
+  {{- if and (in (slice "src" "alt" "title") $name) (eq ($attributes.Get $name) nil) -}}
+    {{- $value := replaceRE $attribute "$2" . -}}
+    {{- $attributes.Set $name (htmlUnescape (replaceRE `(?s)^("(.*)"|'(.*)')$` "$2$3" $value)) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- $src := default "" ($attributes.Get "src") | replaceRE `^[[:space:]]+|[[:space:]]+$` "" -}}
+{{- /* Check escapes before urls.Parse, which can fail the build on a malformed URL. */ -}}
+{{- if and $src (not (in (replaceRE `%[0-9A-Fa-f]{2}` "" $src) "%")) (not (findRE `[[:cntrl:]]` $src 1)) -}}
+  {{- $pageURL := .pageURL -}}
+  {{- if hasPrefix $src "//" -}}
+    {{- $src = printf "%s:%s" $pageURL.Scheme $src -}}
+  {{- else if not (findRE `^[a-zA-Z][a-zA-Z0-9+.-]*:` $src 1) -}}
+    {{- if not (findRE `^[/?#]` $src 1) -}}
+      {{- $src = printf "./%s" $src -}}
+    {{- end -}}
+    {{- $src = ($pageURL.ResolveReference (urls.Parse $src)).String -}}
+  {{- end -}}
+  {{- $src = replace $src " " "%20" -}}
+  {{- $src = replace $src "<" "%3C" -}}
+  {{- $src = replace $src ">" "%3E" -}}
+  {{- $src = replace $src "\\" "%5C" -}}
+  {{- $src = replaceRE `&(?:#[a-zA-Z0-9]+|[a-zA-Z][a-zA-Z0-9]+);` `\$0` $src -}}
+  {{- $alt := default "" ($attributes.Get "alt") | replaceRE `[\r\n]+` " " | replaceRE "[\\\\`*_\\[\\]<>~&]" `\$0` -}}
+  {{- $title := "" -}}
+  {{- with $attributes.Get "title" -}}
+    {{- $title = printf ` "%s"` (replaceRE `[\r\n]+` " " . | replaceRE `["\\&]` `\$0`) -}}
+  {{- end -}}
+  {{- printf "![%s](<%s>%s)" $alt $src $title | safeHTML -}}
+{{- else -}}
+  {{- $tag | safeHTML -}}
+{{- end -}}

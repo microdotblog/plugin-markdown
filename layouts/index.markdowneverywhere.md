@@ -16,7 +16,7 @@
   {{- end -}}
 
   {{- $title := $post.Title | replaceRE `[\r\n]+` " " | replaceRE $titlePattern `\$0` -}}
-  {{- $body := $post.RawContent -}}
+  {{- $body := partial "markdown-everywhere/body.html" $post -}}
   {{- $markdown := $body -}}
   {{- with $title -}}
     {{- $markdown = printf "# %s\n\n%s" . $body -}}

@@ -1,0 +1,83 @@
+{{- $body := .RawContent -}}
+{{- $imageTag := `(?i:<img[\t\r\n ]+(?:[^"'<>]|"[^"]*"|'[^']*')*>)` -}}
+{{- if findRE $imageTag $body 1 -}}
+  {{- $pageURL := urls.Parse .Permalink -}}
+  {{- $imageParagraph := printf `(?i:<p\s*>\s*(?:%s\s*)+</p\s*>)` $imageTag -}}
+  {{- $fencePrefix := ` {0,3}(?:>[\t ]? {0,3})*(?:(?:[-+*]|[0-9]{1,9}[.)])[\t ]+)?` -}}
+  {{- $fenceLine := printf `^%s(\x60{3,}|~{3,})([^\r\n]*)$` $fencePrefix -}}
+  {{- $blankLine := `\r?\n[\t ]*\r?\n` -}}
+  {{- $opaqueHTML := `(?i:<!--.*?(?:-->|$)|<(?:pre|script|style|textarea)\b[^>]*>.*?</(?:pre|script|style|textarea)\s*>)` -}}
+  {{- $htmlTag := `(?i:</?[a-z][a-z0-9:-]*(?:[\t\r\n ]+(?:[^"'<>]|"[^"]*"|'[^']*')*)?/?>)` -}}
+  {{- $pattern := printf `(?s)(?m:^%s(?:\x60{3,}|~{3,})[^\r\n]*)|%s|%s|%s|%s|(?m:^(?: {4}|\t)[^\r\n]*)|\\[[:punct:]]|\x60+|[^<\x60\\\r\n]+|.` $fencePrefix $blankLine $opaqueHTML $imageParagraph $htmlTag -}}
+  {{- $remaining := $body -}}
+  {{- $previous := "" -}}
+  {{- $lineStart := true -}}
+  {{- $fence := "" -}}
+  {{- $quotedFence := false -}}
+  {{- $codeSpan := "" -}}
+
+  {{- /* Scan complete tags and keep literal HTML in Markdown code and comments. */ -}}
+  {{- range findRE $pattern $body -}}
+    {{- $token := . -}}
+    {{- $remaining = strings.TrimPrefix $token $remaining -}}
+    {{- if and $lineStart $quotedFence (not (findRE `^ {0,3}>` $token 1)) -}}
+      {{- $fence = "" -}}
+      {{- $quotedFence = false -}}
+    {{- end -}}
+    {{- if and $lineStart (findRE $fenceLine $token 1) -}}
+      {{- $run := replaceRE $fenceLine "$1" $token -}}
+      {{- $info := replaceRE $fenceLine "$2" $token -}}
+      {{- if $fence -}}
+        {{- if and (hasPrefix $run $fence) (not (findRE `\S` $info 1)) -}}
+          {{- $fence = "" -}}
+          {{- $quotedFence = false -}}
+        {{- end -}}
+      {{- else if or (hasPrefix $run "~") (not (in $info "`")) -}}
+        {{- $fence = $run -}}
+        {{- $quotedFence = not (not (findRE `^ {0,3}>` $token 1)) -}}
+      {{- end -}}
+      {{- $codeSpan = "" -}}
+    {{- else if not $fence -}}
+      {{- if findRE (printf `^%s$` $blankLine) $token 1 -}}
+        {{- $codeSpan = "" -}}
+      {{- else if $codeSpan -}}
+        {{- if or (eq $token $codeSpan) (eq $token (printf "\\%s" $codeSpan)) -}}
+          {{- $codeSpan = "" -}}
+        {{- end -}}
+      {{- else if findRE `^\x60+$` $token 1 -}}
+        {{- $paragraph := index (findRE (printf `(?s)^.*?(?:%s|$)` $blankLine) $remaining 1) 0 -}}
+        {{- if findRE (printf `(?:^|[^\x60])%s(?:[^\x60]|$)` $token) $paragraph 1 -}}
+          {{- $codeSpan = $token -}}
+        {{- end -}}
+      {{- else if findRE (printf `^(?:%s|%s)$` $imageParagraph $imageTag) $token 1 -}}
+        {{- $images := slice -}}
+        {{- $converted := false -}}
+        {{- range findRE $imageTag $token -}}
+          {{- $image := partial "markdown-everywhere/image.html" (dict "tag" . "pageURL" $pageURL) -}}
+          {{- $converted = or $converted (ne (string $image) .) -}}
+          {{- $images = $images | append $image -}}
+        {{- end -}}
+        {{- if $converted -}}
+          {{- $token = delimit $images "\n\n" -}}
+          {{- if findRE `(?i)^<p\b` . 1 -}}
+            {{- if and $previous (not (findRE (printf `%s$` $blankLine) $previous 1)) -}}
+              {{- $token = printf "%s%s" (cond $lineStart "\n" "\n\n") $token -}}
+            {{- end -}}
+            {{- if and $remaining (not (findRE (printf `^%s` $blankLine) $remaining 1)) -}}
+              {{- if findRE `^\r?\n` $remaining 1 -}}
+                {{- $token = printf "%s\n" $token -}}
+              {{- else -}}
+                {{- $token = printf "%s\n\n" $token -}}
+              {{- end -}}
+            {{- end -}}
+          {{- end -}}
+        {{- end -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $token | safeHTML -}}
+    {{- $previous = . -}}
+    {{- $lineStart = not (not (findRE `\n$` . 1)) -}}
+  {{- end -}}
+{{- else -}}
+  {{- $body | safeHTML -}}
+{{- end -}}
